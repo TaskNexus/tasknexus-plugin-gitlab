@@ -1,0 +1,146 @@
+from plugin_system.base import ProjectPluginConfigHandler
+from plugin_system.crypto import decrypt_secret, encrypt_secret
+
+PLUGIN_ID = "gitlab"
+DEFAULT_BASE_URL = "https://gitlab.com"
+DEFAULT_GITLAB_SCOPES = (
+    "api read_api read_user create_runner manage_runner k8s_proxy "
+    "read_repository write_repository read_virtual_registry write_virtual_registry "
+    "read_observability write_observability ai_features sudo admin_mode "
+    "read_service_ping openid profile email"
+)
+
+
+def default_gitlab_project_config() -> dict:
+    return {
+        "base_url": DEFAULT_BASE_URL,
+        "client_id": "",
+        "redirect_uri": "",
+        "scopes": DEFAULT_GITLAB_SCOPES,
+    }
+
+
+def normalize_gitlab_base_url(value: object) -> str:
+    normalized = str(value or "").strip() or DEFAULT_BASE_URL
+    return normalized.rstrip("/")
+
+
+def mask_secret(secret: str) -> str:
+    if not secret:
+        return ""
+    return f"{secret[:6]}***" if len(secret) > 6 else "***"
+
+
+def normalize_gitlab_project_config(raw_config: object) -> dict:
+    if raw_config in (None, ""):
+        return default_gitlab_project_config()
+    if not isinstance(raw_config, dict):
+        raise ValueError("GitLab 项目配置必须是 JSON 对象。")
+
+    base_url = normalize_gitlab_base_url(raw_config.get("base_url"))
+    if not (base_url.startswith("http://") or base_url.startswith("https://")):
+        raise ValueError("base_url 必须以 http:// 或 https:// 开头。")
+
+    client_id = str(raw_config.get("client_id") or "").strip()
+    redirect_uri = str(raw_config.get("redirect_uri") or "").strip()
+    if redirect_uri and not (
+        redirect_uri.startswith("http://") or redirect_uri.startswith("https://")
+    ):
+        raise ValueError("redirect_uri 必须以 http:// 或 https:// 开头。")
+
+    raw_scopes = raw_config.get("scopes")
+    if raw_scopes is None:
+        scopes = DEFAULT_GITLAB_SCOPES
+    else:
+        scopes = " ".join(str(raw_scopes).split())
+
+    return {
+        "base_url": base_url,
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "scopes": scopes,
+    }
+
+
+def resolve_decrypted_client_secret(secrets: dict) -> str:
+    encrypted = str((secrets or {}).get("client_secret_encrypted") or "").strip()
+    if not encrypted:
+        return ""
+    return decrypt_secret(encrypted)
+
+
+def is_gitlab_credentials_complete(config: dict, client_secret: str) -> bool:
+    return bool(
+        str(config.get("client_id") or "").strip()
+        and str(client_secret or "").strip()
+        and str(config.get("redirect_uri") or "").strip()
+    )
+
+
+def get_gitlab_project_credentials(project) -> dict:
+    from projects.models import ProjectPluginConfig
+
+    if project is None:
+        base = default_gitlab_project_config()
+        return {**base, "client_secret": "", "configured": False}
+
+    project_id = project.id if hasattr(project, "id") else int(project)
+    record = ProjectPluginConfig.objects.filter(project_id=project_id, plugin_id=PLUGIN_ID).first()
+    raw_config = record.config if record is not None else {}
+    raw_secrets = record.secrets if record is not None and isinstance(record.secrets, dict) else {}
+    normalized = normalize_gitlab_project_config(raw_config)
+    client_secret = resolve_decrypted_client_secret(raw_secrets)
+    return {
+        **normalized,
+        "client_secret": client_secret,
+        "configured": is_gitlab_credentials_complete(normalized, client_secret),
+    }
+
+
+def is_project_gitlab_configured(project) -> bool:
+    return bool(get_gitlab_project_credentials(project).get("configured"))
+
+
+class GitLabProjectConfigHandler(ProjectPluginConfigHandler):
+    plugin_id = PLUGIN_ID
+
+    def get_default_config(self) -> dict:
+        return default_gitlab_project_config()
+
+    def normalize_config(self, value: object) -> dict:
+        return normalize_gitlab_project_config(value)
+
+    def serialize_for_project_with_secrets(self, project, config: dict, secrets: dict) -> dict:
+        normalized = normalize_gitlab_project_config(config)
+        decrypted = resolve_decrypted_client_secret(secrets)
+        return {
+            **normalized,
+            "client_secret": mask_secret(decrypted),
+            "has_client_secret": bool(decrypted),
+            "configured": is_gitlab_credentials_complete(normalized, decrypted),
+        }
+
+    def validate_for_project_and_split(
+        self,
+        project,
+        raw_config: object,
+        existing_config: dict,
+        existing_secrets: dict,
+    ) -> tuple[dict, dict]:
+        if not isinstance(raw_config, dict):
+            raise ValueError("GitLab 项目配置必须是 JSON 对象。")
+
+        merged_input = {**normalize_gitlab_project_config(existing_config), **raw_config}
+        normalized_config = normalize_gitlab_project_config(merged_input)
+        next_secrets = dict(existing_secrets or {})
+
+        if raw_config.get("clear_client_secret"):
+            next_secrets.pop("client_secret_encrypted", None)
+        elif "client_secret" in raw_config:
+            incoming_secret = str(raw_config.get("client_secret") or "").strip()
+            if incoming_secret and not incoming_secret.endswith("***"):
+                next_secrets["client_secret_encrypted"] = encrypt_secret(incoming_secret)
+            elif not incoming_secret and not raw_config.get("keep_existing_secret", True):
+                next_secrets.pop("client_secret_encrypted", None)
+
+        return normalized_config, next_secrets

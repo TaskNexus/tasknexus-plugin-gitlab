@@ -1,0 +1,24 @@
+{
+  "id": "gitlab",
+  "name": "GitLab 集成",
+  "version": "1.0.0",
+  "description": "提供项目级 GitLab OAuth 应用配置、个人多项目 GitLab 账号绑定与令牌自动刷新，以及工作流执行时的 AUTH_GITLAB_* 环境变量自动注入。",
+  "author": "TaskNexus",
+  "homepage": "https://github.com/TaskNexus/tasknexus-plugin-gitlab",
+  "icon": "icon-[ri--gitlab-line]",
+  "min_platform_version": "1.0.0",
+  "sdk_version": "^2.2.0",
+  "backend": {
+    "entry": "tasknexus_gitlab.plugin:GitLabPlugin",
+    "app_label": "gitlab",
+    "python_path": "backend",
+    "requirements": "backend/requirements.txt"
+  },
+  "frontend": {
+    "entry": "frontend/dist/index.js",
+    "styles": [
+      "frontend/dist/style.css"
+    ],
+    "public": false
+  }
+}
