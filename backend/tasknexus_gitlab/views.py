@@ -1,8 +1,12 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from config.permissions import check_project_permission
+from projects.models import Project
 from users.models import ExternalUserIdentity
 
 from .config_schema import PLUGIN_ID, get_gitlab_project_credentials
@@ -17,6 +21,7 @@ from .oauth import (
     serialize_gitlab_binding,
     unbind_gitlab_account,
 )
+from .repositories import test_gitlab_access_token
 
 
 class GitLabOAuthViewSet(viewsets.ViewSet):
@@ -96,3 +101,27 @@ class GitLabOAuthViewSet(viewsets.ViewSet):
             return Response({"message": "GitLab 账号已解绑", "project_id": project.id})
         except GitLabOAuthError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GitLabTestTokenView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, project_id):
+        project = get_object_or_404(Project, pk=project_id)
+        check_project_permission(request.user, project, "project.edit")
+
+        saved = get_gitlab_project_credentials(project)
+        raw_base_url = str(request.data.get("base_url") or "").strip() or saved["base_url"]
+        raw_token = str(request.data.get("access_token") or "").strip()
+        token = (
+            raw_token
+            if raw_token and not raw_token.endswith("***")
+            else str(saved.get("access_token") or "").strip()
+        )
+        try:
+            result = test_gitlab_access_token(raw_base_url, token)
+            return Response(result)
+        except (ValueError, PermissionError) as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)

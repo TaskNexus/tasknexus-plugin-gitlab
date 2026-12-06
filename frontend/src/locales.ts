@@ -3,6 +3,24 @@ export const gitlabLocale = {
     account: {
       label: 'GitLab 账号',
     },
+    paramControl: {
+      projectLabel: 'GitLab 仓库（项目 ID）',
+      repositoryLabel: 'GitLab 仓库（地址）',
+      repositoriesLabel: 'GitLab 仓库（多选）',
+      selectRepo: '选择 GitLab 仓库',
+      selectRepos: '选择多个 GitLab 仓库',
+      searchRepo: '搜索仓库路径或名称…',
+      emptyRepos: '暂无可选仓库',
+      loadFailed: '加载 GitLab 仓库列表失败',
+      unconfiguredHint: '项目尚未配置 GitLab Access Token，请先前往项目 GitLab 插件配置，或手动输入。',
+      goToConfig: '前往配置',
+      manualProjectPlaceholder: '输入数字项目 ID 或模板变量 {template}',
+      manualRepoPlaceholder: '输入仓库地址或模板变量 {template}',
+      manualReposPlaceholder: '输入仓库 URL JSON 数组或模板变量 {template}',
+      templateMode: '模板模式',
+      selectMode: '下拉模式',
+      refresh: '刷新',
+    },
     callback: {
       loading: '正在绑定 GitLab 账号…',
       failedTitle: '绑定失败',
@@ -40,6 +58,25 @@ export const gitlabLocale = {
   en: {
     account: {
       label: 'GitLab account',
+    },
+    paramControl: {
+      projectLabel: 'GitLab repository (Project ID)',
+      repositoryLabel: 'GitLab repository (URL)',
+      repositoriesLabel: 'GitLab repositories (Multi)',
+      selectRepo: 'Select GitLab repository',
+      selectRepos: 'Select GitLab repositories',
+      searchRepo: 'Search repository path or name…',
+      emptyRepos: 'No repositories found',
+      loadFailed: 'Failed to load GitLab repositories',
+      unconfiguredHint:
+        'GitLab Access Token is not configured for this project. Configure it in GitLab plugin settings or enter manually.',
+      goToConfig: 'Configure',
+      manualProjectPlaceholder: 'Enter numeric project ID or template {template}',
+      manualRepoPlaceholder: 'Enter repository URL or template {template}',
+      manualReposPlaceholder: 'Enter JSON array of repo URLs or template {template}',
+      templateMode: 'Template',
+      selectMode: 'Dropdown',
+      refresh: 'Refresh',
     },
     callback: {
       loading: 'Binding your GitLab account…',
@@ -83,13 +120,28 @@ export const gitlabLocale = {
 export const gitlabSettingsLocale = {
   zh: {
     nav: {
-      project: 'GitLab OAuth',
+      project: 'GitLab 配置',
     },
-    projectTitle: '项目 GitLab OAuth 配置',
+    projectTitle: '项目 GitLab 配置',
     projectDescription:
-      '为当前项目单独配置 GitLab 实例地址与 OAuth 应用凭证，项目成员可在个人设置中绑定各自对应的 GitLab 账号。',
+      '为当前项目配置 GitLab 实例地址、仓库访问令牌（Access Token）与 OAuth 应用凭证。配置 Access Token 后，工作流参数、客户端脚本仓库与版本中心均可直接下拉选择仓库并自动复用 Token。',
+    instanceTitle: '实例与仓库访问令牌（Access Token）',
+    instanceDescription:
+      '推荐使用最小权限的 Group / Project Access Token（拉取仓库与分支需要 read_api，客户端拉取脚本仓库需要 read_repository）。与下方 OAuth 配置互相独立。',
+    accessTokenLabel: 'Access Token',
+    accessTokenHint: '当前已保存 Token：{masked}（留空保持不变）',
+    accessTokenClearedHint: '已标记清除当前 Access Token，保存后生效。',
+    accessTokenPlaceholder: '输入 GitLab Personal / Group / Project Access Token（如 glpat-...）',
+    clearAccessToken: '清除 Token',
+    testToken: '测试连接',
+    testingToken: '测试中…',
+    testTokenSuccessTitle: '连接成功',
+    testTokenSuccessDetail: '已成功连接 {baseUrl}，可访问 {count} 个仓库{user}。',
+    testTokenUserSuffix: '（当前账号：{username}）',
+    testTokenFailedTitle: '连接失败',
     appTitle: 'OAuth 应用凭证',
-    appDescription: '支持 GitLab.com 或自建 GitLab 实例，不同项目可指向不同的 GitLab 服务器。',
+    appDescription:
+      '用于个人在「个人设置」中绑定各自 GitLab 账号，并在工作流执行时注入个人 AUTH_GITLAB_* 凭据。',
     baseUrlHint: 'GitLab 实例地址，支持 GitLab.com 或自建 GitLab；无需末尾斜杠。',
     secretHint: '当前已保存密钥：{masked}（留空保持不变）',
     secretPlaceholder: '输入 GitLab OAuth Application Secret',
@@ -127,14 +179,28 @@ export const gitlabSettingsLocale = {
   },
   en: {
     nav: {
-      project: 'GitLab OAuth',
+      project: 'GitLab Settings',
     },
-    projectTitle: 'Project GitLab OAuth',
+    projectTitle: 'Project GitLab Settings',
     projectDescription:
-      'Configure a dedicated GitLab instance and OAuth application for this project so members can connect their accounts individually.',
+      'Configure the GitLab instance URL, repository Access Token, and OAuth application for this project. Configuring an Access Token unlocks repository dropdowns and automatic token reuse across parameters, agent scripts, and version center.',
+    instanceTitle: 'Instance & Repository Access Token',
+    instanceDescription:
+      'Prefer a least-privilege Group or Project Access Token (read_api for repository/branch dropdowns, plus read_repository if used for client script repos). Independent from OAuth credentials below.',
+    accessTokenLabel: 'Access Token',
+    accessTokenHint: 'Saved token: {masked} (leave blank to keep unchanged)',
+    accessTokenClearedHint: 'Access Token marked for removal; save to apply.',
+    accessTokenPlaceholder: 'Enter GitLab Personal / Group / Project Access Token (e.g. glpat-...)',
+    clearAccessToken: 'Clear token',
+    testToken: 'Test connection',
+    testingToken: 'Testing…',
+    testTokenSuccessTitle: 'Connection succeeded',
+    testTokenSuccessDetail: 'Connected to {baseUrl}; {count} accessible repositories{user}.',
+    testTokenUserSuffix: ' (account: {username})',
+    testTokenFailedTitle: 'Connection failed',
     appTitle: 'OAuth application credentials',
     appDescription:
-      'Supports GitLab.com or self-hosted GitLab instances; each project can target a different GitLab server.',
+      'Allows members to bind their own GitLab account in Personal Settings for per-user AUTH_GITLAB_* workflow injection.',
     baseUrlHint: 'GitLab instance URL, GitLab.com or self-hosted; no trailing slash.',
     secretHint: 'Saved secret: {masked} (leave blank to keep unchanged)',
     secretPlaceholder: 'Enter GitLab OAuth Application Secret',

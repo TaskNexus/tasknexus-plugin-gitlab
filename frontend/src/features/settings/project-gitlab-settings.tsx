@@ -16,7 +16,12 @@ import {
   toast,
   type PluginProjectSettingsSectionProps,
 } from '@tasknexus/plugin-sdk'
-import { gitlabKeys, type GitLabProjectConfig } from '@/service/gitlab'
+import {
+  gitlabApi,
+  gitlabKeys,
+  type GitLabProjectConfig,
+  type GitLabTestTokenResult,
+} from '@/service/gitlab'
 import { allGitlabScopes, DEFAULT_GITLAB_SCOPES, normalizeGitlabScopes } from './gitlab-scopes'
 
 const DEFAULT_BASE_URL = 'https://gitlab.com'
@@ -53,11 +58,21 @@ export function ProjectGitLabSettingsPanel({
   const [form, setForm] = useState(() => formFromConfig(null))
   const [baseline, setBaseline] = useState(() => formFromConfig(null))
   const [clientSecret, setClientSecret] = useState('')
+  const [accessToken, setAccessToken] = useState('')
+  const [clearAccessToken, setClearAccessToken] = useState(false)
+  const [testResult, setTestResult] = useState<
+    | { ok: true; data: GitLabTestTokenResult }
+    | { ok: false; message: string }
+    | null
+  >(null)
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
     setInitialized(false)
     setClientSecret('')
+    setAccessToken('')
+    setClearAccessToken(false)
+    setTestResult(null)
   }, [projectId])
 
   useEffect(() => {
@@ -70,7 +85,10 @@ export function ProjectGitLabSettingsPanel({
 
   const dirty =
     initialized &&
-    (JSON.stringify(form) !== JSON.stringify(baseline) || clientSecret.trim().length > 0)
+    (JSON.stringify(form) !== JSON.stringify(baseline) ||
+      clientSecret.trim().length > 0 ||
+      accessToken.trim().length > 0 ||
+      clearAccessToken)
 
   useEffect(() => {
     onDirtyChange(dirty)
@@ -88,25 +106,49 @@ export function ProjectGitLabSettingsPanel({
   }
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      pluginsApi.updateProjectConfig<GitLabProjectConfig>(projectId, 'gitlab', {
+    mutationFn: () => {
+      const payload: GitLabProjectConfig = {
         base_url: trimTrailingSlashes(form.base_url || DEFAULT_BASE_URL),
         client_id: form.client_id.trim(),
         redirect_uri: form.redirect_uri.trim(),
         scopes: form.scopes.join(' '),
         client_secret: clientSecret.trim() || configQuery.data?.config?.client_secret || '',
-      }),
+      }
+      if (clearAccessToken) {
+        payload.clear_access_token = true
+      } else if (accessToken.trim()) {
+        payload.access_token = accessToken.trim()
+      }
+      return pluginsApi.updateProjectConfig<GitLabProjectConfig>(projectId, 'gitlab', payload)
+    },
     onSuccess: (response) => {
       const next = formFromConfig(response.config)
       queryClient.setQueryData(pluginKeys.projectConfig(projectId, 'gitlab'), response)
       void queryClient.invalidateQueries({ queryKey: gitlabKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['params-support'] })
       setClientSecret('')
+      setAccessToken('')
+      setClearAccessToken(false)
       setForm(next)
       setBaseline(next)
       toast.success(t('saved'))
     },
     onError: (error) => {
       toast.error(errorMessage(error, t('saveFailed')))
+    },
+  })
+
+  const testTokenMutation = useMutation({
+    mutationFn: () =>
+      gitlabApi.testToken(projectId, {
+        base_url: trimTrailingSlashes(form.base_url || DEFAULT_BASE_URL),
+        access_token: clearAccessToken ? '' : accessToken.trim(),
+      }),
+    onSuccess: (data) => {
+      setTestResult({ ok: true, data })
+    },
+    onError: (error) => {
+      setTestResult({ ok: false, message: errorMessage(error, t('testTokenFailedTitle')) })
     },
   })
 
@@ -123,20 +165,97 @@ export function ProjectGitLabSettingsPanel({
   }
 
   const maskedSecret = configQuery.data?.config?.client_secret ?? ''
+  const maskedAccessToken = configQuery.data?.config?.access_token ?? ''
+  const hasSavedAccessToken = Boolean(configQuery.data?.config?.has_access_token || maskedAccessToken)
+  const canTestToken = Boolean(accessToken.trim() || (hasSavedAccessToken && !clearAccessToken))
 
   return (
     <div className="flex flex-col gap-6 pb-8">
       <Panel className="p-5">
-        <FieldGroup title={t('appTitle')} description={t('appDescription')}>
+        <FieldGroup title={t('instanceTitle')} description={t('instanceDescription')}>
           <Field label="GitLab Base URL" hint={t('baseUrlHint')}>
             <Input
               value={form.base_url}
               placeholder={DEFAULT_BASE_URL}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                setTestResult(null)
                 update({ base_url: event.target.value })
-              }
+              }}
             />
           </Field>
+          <Field
+            label={t('accessTokenLabel')}
+            hint={
+              clearAccessToken
+                ? t('accessTokenClearedHint')
+                : maskedAccessToken
+                  ? t('accessTokenHint', { masked: maskedAccessToken })
+                  : undefined
+            }
+            action={
+              <div className="flex items-center gap-1.5">
+                {hasSavedAccessToken && !clearAccessToken && (
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    onClick={() => {
+                      setAccessToken('')
+                      setClearAccessToken(true)
+                      setTestResult(null)
+                    }}
+                  >
+                    {t('clearAccessToken')}
+                  </Button>
+                )}
+                <Button
+                  size="small"
+                  variant="secondary-accent"
+                  disabled={!canTestToken}
+                  loading={testTokenMutation.isPending}
+                  onClick={() => testTokenMutation.mutate()}
+                >
+                  {testTokenMutation.isPending ? t('testingToken') : t('testToken')}
+                </Button>
+              </div>
+            }
+          >
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={accessToken}
+              placeholder={
+                clearAccessToken
+                  ? t('accessTokenPlaceholder')
+                  : maskedAccessToken || t('accessTokenPlaceholder')
+              }
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                setAccessToken(event.target.value)
+                if (clearAccessToken) setClearAccessToken(false)
+                setTestResult(null)
+              }}
+            />
+          </Field>
+          {testResult && (
+            <Alert
+              tone={testResult.ok ? 'success' : 'error'}
+              title={testResult.ok ? t('testTokenSuccessTitle') : t('testTokenFailedTitle')}
+            >
+              {testResult.ok
+                ? t('testTokenSuccessDetail', {
+                    baseUrl: testResult.data.base_url,
+                    count: testResult.data.repository_count,
+                    user: testResult.data.username
+                      ? t('testTokenUserSuffix', { username: testResult.data.username })
+                      : '',
+                  })
+                : testResult.message}
+            </Alert>
+          )}
+        </FieldGroup>
+      </Panel>
+
+      <Panel className="p-5">
+        <FieldGroup title={t('appTitle')} description={t('appDescription')}>
           <Field label="Client ID">
             <Input
               value={form.client_id}

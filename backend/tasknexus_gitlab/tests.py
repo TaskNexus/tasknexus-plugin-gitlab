@@ -15,8 +15,15 @@ from users.gitlab_oauth import get_gitlab_access_token_for_user as host_get_gitl
 from users.models import ExternalUserIdentity
 from workflows.models import WorkflowDefinition
 
-from .config_schema import PLUGIN_ID, get_gitlab_project_credentials
+from .config_schema import (
+    PLUGIN_ID,
+    get_gitlab_project_access_token,
+    get_gitlab_project_credentials,
+    is_same_gitlab_host,
+)
 from .oauth import get_gitlab_access_token_for_user, project_identity_scope
+from .plugin import GitLabPlugin
+from .repositories import list_gitlab_repositories
 from .tokens import decrypt_token, encrypt_token
 
 User = get_user_model()
@@ -24,6 +31,19 @@ User = get_user_model()
 
 class GitLabPluginTests(APITestCase):
     def setUp(self):
+        from plugin_system.loader import invalidate_plugin_runtime_cache
+        from plugin_system.models import InstalledPlugin
+
+        InstalledPlugin.objects.update_or_create(
+            plugin_id=PLUGIN_ID,
+            defaults={
+                "name": "GitLab 集成",
+                "version": "1.1.0",
+                "enabled": True,
+                "manifest": {"id": PLUGIN_ID, "version": "1.1.0"},
+            },
+        )
+        invalidate_plugin_runtime_cache(PLUGIN_ID)
         self.user = User.objects.create_user(username="gitlab-dev", password="pass123")
         self.other_user = User.objects.create_user(username="gitlab-other", password="pass123")
         self.outsider = User.objects.create_user(username="gitlab-outsider", password="pass123")
@@ -295,3 +315,133 @@ class GitLabPluginTests(APITestCase):
         self.assertEqual(decrypt_token(identity.extra["refresh_token_encrypted"]), "refreshed-refresh")
         self.assertEqual(encrypt_token(""), "")
         self.assertEqual(get_gitlab_access_token_for_user(self.user, self.project_alpha)["access_token"], "refreshed-access")
+
+    def test_access_token_encrypts_masks_preserves_clears_and_checks_same_host(self):
+        self.client.force_authenticate(user=self.user)
+        save_resp = self.client.patch(
+            f"/api/projects/{self.project_alpha.id}/plugins/gitlab/config/",
+            {
+                "config": {
+                    "base_url": "https://git.gem.io",
+                    "access_token": "glpat-secret-token-123",
+                }
+            },
+            format="json",
+        )
+        self.assertEqual(save_resp.status_code, status.HTTP_200_OK, save_resp.data)
+        self.assertEqual(save_resp.data["config"]["access_token"], "glpat-***")
+        self.assertTrue(save_resp.data["config"]["has_access_token"])
+
+        stored = ProjectPluginConfig.objects.get(project=self.project_alpha, plugin_id=PLUGIN_ID)
+        self.assertNotIn("access_token", stored.config)
+        self.assertNotEqual(stored.secrets["access_token_encrypted"], "glpat-secret-token-123")
+
+        self.assertTrue(is_same_gitlab_host("http://git.gem.io/fir/main.git", "https://git.gem.io"))
+        self.assertTrue(is_same_gitlab_host("https://git.gem.io:443/fir/main", "http://git.gem.io:80"))
+        self.assertFalse(is_same_gitlab_host("https://git.gem.io:8443/fir/main", "https://git.gem.io"))
+        self.assertFalse(is_same_gitlab_host("https://github.com/org/repo.git", "https://git.gem.io"))
+
+        self.assertEqual(
+            get_gitlab_project_access_token(self.project_alpha, "http://git.gem.io/fir/main.git"),
+            "glpat-secret-token-123",
+        )
+        self.assertEqual(
+            get_gitlab_project_access_token(self.project_alpha, "https://github.com/org/repo.git"),
+            "",
+        )
+
+        preserve_resp = self.client.patch(
+            f"/api/projects/{self.project_alpha.id}/plugins/gitlab/config/",
+            {
+                "config": {
+                    "base_url": "https://git.gem.io",
+                    "access_token": "glpat-***",
+                }
+            },
+            format="json",
+        )
+        self.assertEqual(preserve_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            get_gitlab_project_access_token(self.project_alpha),
+            "glpat-secret-token-123",
+        )
+
+        clear_resp = self.client.patch(
+            f"/api/projects/{self.project_alpha.id}/plugins/gitlab/config/",
+            {"config": {"clear_access_token": True}},
+            format="json",
+        )
+        self.assertEqual(clear_resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(clear_resp.data["config"]["has_access_token"])
+        self.assertEqual(get_gitlab_project_access_token(self.project_alpha), "")
+
+    def test_list_repositories_and_test_token_endpoint_and_plugin_metadata(self):
+        self.client.force_authenticate(user=self.user)
+        self.client.patch(
+            f"/api/projects/{self.project_alpha.id}/plugins/gitlab/config/",
+            {
+                "config": {
+                    "base_url": "https://git.gem.io",
+                    "access_token": "glpat-repo-token",
+                }
+            },
+            format="json",
+        )
+
+        fake_projects_resp = SimpleNamespace(
+            status_code=200,
+            headers={"X-Total": "12"},
+            json=lambda: [
+                {
+                    "id": 42,
+                    "name": "main",
+                    "path_with_namespace": "fir/main",
+                    "http_url_to_repo": "https://git.gem.io/fir/main.git",
+                    "web_url": "https://git.gem.io/fir/main",
+                    "default_branch": "develop",
+                }
+            ],
+        )
+        fake_user_resp = SimpleNamespace(
+            status_code=200,
+            headers={},
+            json=lambda: {"username": "ci-bot"},
+        )
+
+        with patch("tasknexus_gitlab.repositories.requests.get", return_value=fake_projects_resp) as get_mock:
+            repos = list_gitlab_repositories(self.project_alpha, search="fir", page=1, per_page=20)
+        self.assertEqual(len(repos), 1)
+        self.assertEqual(repos[0]["id"], 42)
+        self.assertEqual(repos[0]["full_path"], "fir/main")
+        self.assertEqual(repos[0]["repo_url"], "https://git.gem.io/fir/main.git")
+        self.assertEqual(get_mock.call_args.kwargs["headers"]["PRIVATE-TOKEN"], "glpat-repo-token")
+        self.assertEqual(get_mock.call_args.kwargs["params"]["search"], "fir")
+
+        with patch(
+            "tasknexus_gitlab.repositories.requests.get",
+            side_effect=[fake_projects_resp, fake_user_resp],
+        ):
+            test_resp = self.client.post(
+                f"/api/gitlab/projects/{self.project_alpha.id}/test-token/",
+                {},
+                format="json",
+            )
+        self.assertEqual(test_resp.status_code, status.HTTP_200_OK, test_resp.data)
+        self.assertTrue(test_resp.data["ok"])
+        self.assertEqual(test_resp.data["repository_count"], 12)
+        self.assertEqual(test_resp.data["username"], "ci-bot")
+
+        self.client.force_authenticate(user=self.outsider)
+        denied_resp = self.client.post(
+            f"/api/gitlab/projects/{self.project_alpha.id}/test-token/",
+            {"access_token": "glpat-x"},
+            format="json",
+        )
+        self.assertEqual(denied_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        plugin = GitLabPlugin()
+        self.assertEqual([provider.key for provider in plugin.get_git_providers()], ["gitlab"])
+        self.assertEqual(
+            [control.key for control in plugin.get_param_control_types()],
+            ["gitlab_project", "gitlab_repository", "gitlab_repositories"],
+        )

@@ -41,6 +41,33 @@ export const pluginsApi = {
   updateProjectConfig: vi.fn(),
 }
 
+export const useProjectGitRepositories = vi.fn(() => ({
+  data: { project_id: 1, configured: false, providers: [], repositories: [] },
+  isLoading: false,
+  isFetching: false,
+  isError: false,
+  error: null,
+  refetch: vi.fn(),
+}))
+
+export const useCurrentProjectId = vi.fn(() => null)
+
+export function normalizeGitRepoUrlForMatch(url: string): string {
+  return String(url || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '')
+    .toLowerCase()
+}
+
+export function formatParamValueForTextInput(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return JSON.stringify(value)
+  return String(value)
+}
+
 export function formatDateTime(value?: string | null): string {
   return value || '-'
 }
@@ -48,7 +75,13 @@ export function formatDateTime(value?: string | null): string {
 export const confirm = vi.fn().mockResolvedValue(true)
 export const toast = { success: vi.fn(), error: vi.fn() }
 
-export const Alert = ({ title, children }: any) => React.createElement('div', null, title, children)
+export const Alert = ({ title, children }: any) =>
+  React.createElement(
+    'div',
+    null,
+    title ? React.createElement('strong', null, title) : null,
+    children,
+  )
 export const Avatar = ({ name }: any) => React.createElement('span', null, name)
 export const Badge = ({ children }: any) => React.createElement('span', null, children)
 export const Button = ({ children, onClick, disabled, type = 'button' }: any) =>
@@ -62,7 +95,14 @@ export const Checkbox = ({ checked, onChange }: any) =>
 export const EmptyState = ({ title, description, action }: any) =>
   React.createElement('div', null, title, description, action)
 export const Field = ({ label, hint, action, children }: any) =>
-  React.createElement('label', null, label, action, children, hint)
+  React.createElement(
+    'div',
+    null,
+    React.createElement('span', null, label),
+    action,
+    children,
+    hint ? React.createElement('span', null, hint) : null,
+  )
 export const FieldGroup = ({ title, description, action, children }: any) =>
   React.createElement(
     'section',
@@ -72,9 +112,56 @@ export const FieldGroup = ({ title, description, action, children }: any) =>
     action,
     children,
   )
+export const IconButton = ({ label, onClick, disabled }: any) =>
+  React.createElement('button', { type: 'button', 'aria-label': label, onClick, disabled }, label)
 export const Input = (props: any) => React.createElement('input', props)
 export const Loading = () => React.createElement('div', null, 'Loading')
 export const Panel = ({ children, className }: any) =>
   React.createElement('div', { className }, children)
+export const SearchableSelect = ({
+  value,
+  options = [],
+  multiple,
+  placeholder,
+  disabled,
+  onChange,
+  onSearchChange,
+}: any) =>
+  React.createElement(
+    'div',
+    { 'data-testid': 'searchable-select' },
+    React.createElement('input', {
+      'aria-label': 'search-repo',
+      onChange: (event: any) => onSearchChange?.(event.target.value),
+    }),
+    React.createElement(
+      'select',
+      {
+        'aria-label': placeholder || 'select',
+        multiple: Boolean(multiple),
+        disabled,
+        value: multiple ? value ?? [] : value ?? '',
+        onChange: (event: any) => {
+          if (multiple) {
+            const selected = Array.from(event.target.selectedOptions).map((opt: any) => opt.value)
+            onChange?.(selected)
+          } else {
+            onChange?.(event.target.value || null)
+          }
+        },
+      },
+      !multiple ? React.createElement('option', { value: '' }, placeholder || '') : null,
+      options.map((option: any) =>
+        React.createElement('option', { key: String(option.value), value: option.value }, option.label),
+      ),
+    ),
+  )
+export const TemplateInput = ({ value, onChange, placeholder, disabled }: any) =>
+  React.createElement('input', {
+    value: value ?? '',
+    placeholder,
+    disabled,
+    onChange: (event: any) => onChange?.(event.target.value),
+  })
 export const AuthStatus = ({ title, description }: any) =>
   React.createElement('div', null, title, description)

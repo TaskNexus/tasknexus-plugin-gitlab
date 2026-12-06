@@ -1,5 +1,10 @@
 import { buildPluginConfigPath, definePlugin } from '@tasknexus/plugin-sdk'
 import { GitLabCallbackPage } from '@/features/auth/gitlab-callback-page'
+import {
+  GitLabProjectIdInput,
+  GitLabRepositoriesInput,
+  GitLabRepositoryUrlInput,
+} from '@/features/param-control/gitlab-repository-inputs'
 import { GitLabBindingsCard } from '@/features/personal/gitlab-bindings-card'
 import { ProjectGitLabSettingsPanel } from '@/features/settings/project-gitlab-settings'
 import { gitlabLocale, gitlabSettingsLocale } from '@/locales'
@@ -8,7 +13,7 @@ import './style.css'
 
 const gitlabPlugin = definePlugin({
   id: 'gitlab',
-  version: '1.0.0',
+  version: '1.1.0',
   publicRoutes: [
     {
       path: 'auth/gitlab/callback',
@@ -34,6 +39,32 @@ const gitlabPlugin = definePlugin({
     {
       key: 'gitlab',
       component: GitLabBindingsCard,
+    },
+  ],
+  paramControls: [
+    {
+      type: 'gitlab_project',
+      labelKey: 'paramControl.projectLabel',
+      namespace: 'gitlab',
+      supportedValueTypes: ['int'],
+      multiValue: false,
+      inputComponent: GitLabProjectIdInput,
+    },
+    {
+      type: 'gitlab_repository',
+      labelKey: 'paramControl.repositoryLabel',
+      namespace: 'gitlab',
+      supportedValueTypes: ['string'],
+      multiValue: false,
+      inputComponent: GitLabRepositoryUrlInput,
+    },
+    {
+      type: 'gitlab_repositories',
+      labelKey: 'paramControl.repositoriesLabel',
+      namespace: 'gitlab',
+      supportedValueTypes: ['string'],
+      multiValue: true,
+      inputComponent: GitLabRepositoriesInput,
     },
   ],
   thirdPartyAccounts: [

@@ -1,4 +1,6 @@
 from plugin_system.base import (
+    PluginGitProvider,
+    PluginParamControlType,
     PluginThirdPartyAccountProvider,
     PluginUrlMount,
     ProjectPluginConfigHandler,
@@ -11,10 +13,10 @@ PLUGIN_ID = "gitlab"
 class GitLabPlugin(TaskNexusPlugin):
     plugin_id = PLUGIN_ID
     name = "GitLab 集成"
-    version = "1.0.0"
+    version = "1.1.0"
     description = (
-        "提供项目级 GitLab OAuth 应用配置、个人多项目 GitLab 账号绑定与令牌自动刷新，"
-        "以及工作流执行时的 AUTH_GITLAB_* 环境变量自动注入。"
+        "提供项目级 GitLab OAuth 与 Access Token 配置、仓库下拉搜索、GitLab 仓库参数控件、"
+        "个人多项目 GitLab 账号绑定与令牌自动刷新，以及工作流执行时的 AUTH_GITLAB_* 环境变量自动注入。"
     )
 
     def get_django_apps(self) -> list[str]:
@@ -23,6 +25,7 @@ class GitLabPlugin(TaskNexusPlugin):
     def get_url_mounts(self) -> list[PluginUrlMount]:
         return [
             PluginUrlMount(prefix="api/auth/gitlab/", urlconf="tasknexus_gitlab.auth_urls"),
+            PluginUrlMount(prefix="api/gitlab/", urlconf="tasknexus_gitlab.urls"),
         ]
 
     def get_project_config_handler(self) -> ProjectPluginConfigHandler:
@@ -50,4 +53,49 @@ class GitLabPlugin(TaskNexusPlugin):
                 unconfigured_message="当前项目尚未配置 GitLab OAuth，请联系项目管理员在插件配置中完成设置。",
                 unbound_message="当前工作流需要当前项目的 GitLab 授权，请先在个人设置绑定该项目对应的 GitLab 账号。",
             )
+        ]
+
+    def get_git_providers(self) -> list[PluginGitProvider]:
+        from .config_schema import (
+            get_gitlab_project_access_token,
+            get_gitlab_project_base_url,
+            is_project_gitlab_token_configured,
+        )
+        from .repositories import list_gitlab_repositories
+
+        return [
+            PluginGitProvider(
+                key=PLUGIN_ID,
+                label_zh="GitLab",
+                label_en="GitLab",
+                is_project_configured=is_project_gitlab_token_configured,
+                resolve_project_token=get_gitlab_project_access_token,
+                list_repositories=list_gitlab_repositories,
+                get_base_url=get_gitlab_project_base_url,
+            )
+        ]
+
+    def get_param_control_types(self) -> list[PluginParamControlType]:
+        return [
+            PluginParamControlType(
+                key="gitlab_project",
+                supported_value_types=("int",),
+                multi_value_default=False,
+                label_zh="GitLab 仓库（项目 ID）",
+                label_en="GitLab repository (Project ID)",
+            ),
+            PluginParamControlType(
+                key="gitlab_repository",
+                supported_value_types=("string",),
+                multi_value_default=False,
+                label_zh="GitLab 仓库（地址）",
+                label_en="GitLab repository (URL)",
+            ),
+            PluginParamControlType(
+                key="gitlab_repositories",
+                supported_value_types=("string",),
+                multi_value_default=True,
+                label_zh="GitLab 仓库（多选）",
+                label_en="GitLab repositories (Multi)",
+            ),
         ]

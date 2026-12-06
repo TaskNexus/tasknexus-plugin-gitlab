@@ -5,10 +5,20 @@ export type GitLabProjectConfig = {
   client_id: string
   client_secret?: string
   has_client_secret?: boolean
+  access_token?: string
+  has_access_token?: boolean
   redirect_uri: string
   scopes: string
   configured?: boolean
   clear_client_secret?: boolean
+  clear_access_token?: boolean
+}
+
+export type GitLabTestTokenResult = {
+  ok: boolean
+  base_url: string
+  repository_count: number
+  username?: string
 }
 
 export type GitLabProjectBinding = {
@@ -61,5 +71,9 @@ export const gitlabApi = {
       .post<{ message: string; project_id: number }>('/api/auth/gitlab/unbind/', {
         project_id: projectId,
       })
+      .then((response) => response.data),
+  testToken: (projectId: number | string, payload: { base_url?: string; access_token?: string }) =>
+    http
+      .post<GitLabTestTokenResult>(`/api/gitlab/projects/${projectId}/test-token/`, payload)
       .then((response) => response.data),
 }

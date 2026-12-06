@@ -4,8 +4,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router'
-import { http, pluginsApi } from '@tasknexus/plugin-sdk'
+import { http, pluginsApi, useProjectGitRepositories } from '@tasknexus/plugin-sdk'
 import { GitLabCallbackPage } from '@/features/auth/gitlab-callback-page'
+import {
+  GitLabProjectIdInput,
+  GitLabRepositoriesInput,
+  GitLabRepositoryUrlInput,
+} from '@/features/param-control/gitlab-repository-inputs'
 import { GitLabBindingsCard } from '@/features/personal/gitlab-bindings-card'
 import { ProjectGitLabSettingsPanel } from '@/features/settings/project-gitlab-settings'
 import gitlabPlugin from '@/index'
@@ -48,6 +53,11 @@ describe('tasknexus-plugin-gitlab', () => {
     expect(gitlabPlugin.personalIntegrations).toHaveLength(1)
     expect(gitlabPlugin.publicRoutes?.[0]?.path).toBe('auth/gitlab/callback')
     expect(gitlabPlugin.thirdPartyAccounts?.[0]?.key).toBe('gitlab')
+    expect(gitlabPlugin.paramControls?.map((item) => item.type)).toEqual([
+      'gitlab_project',
+      'gitlab_repository',
+      'gitlab_repositories',
+    ])
   })
 
   it('loads and saves project-level GitLab OAuth configuration', async () => {
@@ -143,5 +153,108 @@ describe('tasknexus-plugin-gitlab', () => {
       code: 'abc',
       state: 'state-ok',
     })
+  })
+
+  it('tests and saves project Access Token in GitLab settings', async () => {
+    vi.mocked(pluginsApi.getProjectConfig).mockResolvedValue({
+      project_id: 7,
+      plugin_id: 'gitlab',
+      config: {
+        base_url: 'https://git.gem.io',
+        client_id: '',
+        client_secret: '',
+        has_client_secret: false,
+        access_token: '',
+        has_access_token: false,
+        redirect_uri: 'https://tn.corp.io/auth/gitlab/callback',
+        scopes: 'read_api',
+      },
+      updated_at: null,
+    })
+    vi.mocked(http.post).mockResolvedValue({
+      data: { ok: true, base_url: 'https://git.gem.io', repository_count: 8, username: 'bot' },
+    })
+
+    renderWithProviders(<ProjectGitLabSettingsPanel projectId="7" onDirtyChange={vi.fn()} />)
+
+    const tokenInput = await screen.findByPlaceholderText(
+      '输入 GitLab Personal / Group / Project Access Token（如 glpat-...）',
+    )
+    fireEvent.change(tokenInput, { target: { value: 'glpat-live-123' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+
+    expect(await screen.findByText('连接成功')).toBeInTheDocument()
+    expect(http.post).toHaveBeenCalledWith('/api/gitlab/projects/7/test-token/', {
+      base_url: 'https://git.gem.io',
+      access_token: 'glpat-live-123',
+    })
+  })
+
+  it('renders GitLab repository dropdown controls for project id, url, and multi-select urls', () => {
+    vi.mocked(useProjectGitRepositories).mockReturnValue({
+      data: {
+        project_id: 7,
+        configured: true,
+        providers: [{ key: 'gitlab', label_zh: 'GitLab', label_en: 'GitLab', base_url: 'https://git.gem.io' }],
+        repositories: [
+          {
+            id: 42,
+            name: 'main',
+            full_path: 'fir/main',
+            repo_url: 'https://git.gem.io/fir/main.git',
+            default_branch: 'develop',
+            provider: 'gitlab',
+          },
+          {
+            id: 43,
+            name: 'art',
+            full_path: 'fir/art',
+            repo_url: 'https://git.gem.io/fir/art.git',
+            default_branch: 'develop',
+            provider: 'gitlab',
+          },
+        ],
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    const onProjectIdChange = vi.fn()
+    const { unmount } = renderWithProviders(
+      <GitLabProjectIdInput projectId={7} value={99} onChange={onProjectIdChange} />,
+    )
+    expect(screen.getByText('#99')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('选择 GitLab 仓库'), { target: { value: '42' } })
+    expect(onProjectIdChange).toHaveBeenCalledWith(42)
+    unmount()
+
+    const onRepoChange = vi.fn()
+    const { unmount: unmountRepo } = renderWithProviders(
+      <GitLabRepositoryUrlInput
+        projectId={7}
+        value="http://git.gem.io/fir/main"
+        onChange={onRepoChange}
+      />,
+    )
+    expect(screen.getByLabelText('选择 GitLab 仓库')).toHaveValue('https://git.gem.io/fir/main.git')
+    fireEvent.change(screen.getByLabelText('选择 GitLab 仓库'), {
+      target: { value: 'https://git.gem.io/fir/art.git' },
+    })
+    expect(onRepoChange).toHaveBeenCalledWith('https://git.gem.io/fir/art.git')
+    unmountRepo()
+
+    const onReposChange = vi.fn()
+    renderWithProviders(
+      <GitLabRepositoriesInput
+        projectId={7}
+        value={['https://git.gem.io/fir/main.git', 'https://git.gem.io/fir/art.git']}
+        onChange={onReposChange}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '移除 fir/main' }))
+    expect(onReposChange).toHaveBeenCalledWith(['https://git.gem.io/fir/art.git'])
   })
 })
