@@ -99,3 +99,12 @@ class GitLabPlugin(TaskNexusPlugin):
                 label_en="GitLab repositories (Multi)",
             ),
         ]
+
+    def get_services(self) -> dict:
+        from .oauth import get_gitlab_access_token_for_user
+
+        return {
+            "gitlab.oauth": {
+                "get_access_token": get_gitlab_access_token_for_user,
+            }
+        }

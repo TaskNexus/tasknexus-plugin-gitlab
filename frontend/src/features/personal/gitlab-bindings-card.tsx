@@ -145,7 +145,7 @@ export function GitLabBindingsCard() {
                     </div>
                     <Badge
                       size="small"
-                      tone={item.bound ? 'green' : item.configured ? 'gray' : 'yellow'}
+                      tone={item.bound ? 'green' : item.configured ? 'gray' : 'orange'}
                     >
                       {item.bound
                         ? t('personal.bound')
@@ -229,7 +229,7 @@ function BindingProfile({ binding }: { binding: GitLabProjectBinding }) {
           className="size-10 shrink-0 rounded-full bg-background-section object-cover"
         />
       ) : (
-        <Avatar name={binding.gitlab_username || name} size={36} className="size-10" />
+        <Avatar name={binding.gitlab_username || name} size={32} className="size-10" />
       )}
       <div className="min-w-0">
         <div className="truncate text-text-primary system-sm-semibold">{name}</div>

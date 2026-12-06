@@ -220,7 +220,7 @@ describe('tasknexus-plugin-gitlab', () => {
       isError: false,
       error: null,
       refetch: vi.fn(),
-    })
+    } as unknown as ReturnType<typeof useProjectGitRepositories>)
 
     const onProjectIdChange = vi.fn()
     const { unmount } = renderWithProviders(

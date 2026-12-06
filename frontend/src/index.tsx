@@ -13,7 +13,7 @@ import './style.css'
 
 const gitlabPlugin = definePlugin({
   id: 'gitlab',
-  version: '1.1.0',
+  version: __TASKNEXUS_PLUGIN_VERSION__,
   publicRoutes: [
     {
       path: 'auth/gitlab/callback',
