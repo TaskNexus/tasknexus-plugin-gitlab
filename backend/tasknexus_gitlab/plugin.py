@@ -102,9 +102,21 @@ class GitLabPlugin(TaskNexusPlugin):
 
     def get_services(self) -> dict:
         from .oauth import get_gitlab_access_token_for_user
+        from .repositories import (
+            get_gitlab_file_content,
+            list_gitlab_branches,
+            list_gitlab_repositories,
+            list_gitlab_tree,
+        )
 
         return {
             "gitlab.oauth": {
                 "get_access_token": get_gitlab_access_token_for_user,
-            }
+            },
+            "gitlab.repositories": {
+                "list_repositories": list_gitlab_repositories,
+                "list_branches": list_gitlab_branches,
+                "list_tree": list_gitlab_tree,
+                "get_file_content": get_gitlab_file_content,
+            },
         }

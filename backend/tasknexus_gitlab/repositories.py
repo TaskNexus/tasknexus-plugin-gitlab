@@ -136,3 +136,113 @@ def test_gitlab_access_token(base_url: str, access_token: str) -> dict:
         "repository_count": repository_count,
         "username": username,
     }
+
+
+def _require_gitlab_token(project) -> tuple[str, str]:
+    credentials = get_gitlab_project_credentials(project)
+    access_token = str(credentials.get("access_token") or "").strip()
+    if not access_token:
+        raise PermissionError("当前项目尚未配置 GitLab Access Token，请先在项目插件设置中完成配置。")
+    return normalize_gitlab_base_url(credentials.get("base_url")), access_token
+
+
+def list_gitlab_branches(project, repository_id) -> list[str]:
+    base_url, access_token = _require_gitlab_token(project)
+    try:
+        response = requests.get(
+            f"{base_url}/api/v4/projects/{repository_id}/repository/branches",
+            headers={"PRIVATE-TOKEN": access_token},
+            params={"per_page": 100},
+            timeout=DEFAULT_REQUEST_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"连接 GitLab 获取分支失败：{exc}") from exc
+    if response.status_code != 200:
+        raise RuntimeError(f"获取 GitLab 分支失败（HTTP {response.status_code}）。")
+    payload = response.json()
+    return [str(item.get("name") or "") for item in payload if isinstance(item, dict) and item.get("name")]
+
+
+def list_gitlab_tree(
+    project,
+    repository_id,
+    *,
+    ref: str = "",
+    path: str = "",
+    recursive: bool = True,
+) -> list[dict]:
+    base_url, access_token = _require_gitlab_token(project)
+    params: dict[str, object] = {
+        "recursive": "true" if recursive else "false",
+        "per_page": 100,
+    }
+    if ref:
+        params["ref"] = ref
+    if path:
+        params["path"] = path
+    try:
+        response = requests.get(
+            f"{base_url}/api/v4/projects/{repository_id}/repository/tree",
+            headers={"PRIVATE-TOKEN": access_token},
+            params=params,
+            timeout=DEFAULT_REQUEST_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"连接 GitLab 获取仓库目录失败：{exc}") from exc
+    if response.status_code != 200:
+        raise RuntimeError(f"获取 GitLab 目录树失败（HTTP {response.status_code}）。")
+    payload = response.json()
+    return [
+        {
+            "id": str(item.get("id") or ""),
+            "name": str(item.get("name") or ""),
+            "path": str(item.get("path") or ""),
+            "type": str(item.get("type") or ""),
+        }
+        for item in payload
+        if isinstance(item, dict)
+    ]
+
+
+def get_gitlab_file_content(
+    project,
+    repository_id,
+    file_path: str,
+    *,
+    ref: str = "",
+) -> dict:
+    import base64
+    from urllib.parse import quote
+
+    base_url, access_token = _require_gitlab_token(project)
+    encoded_path = quote(str(file_path).lstrip("/"), safe="")
+    target_ref = str(ref or "").strip()
+    if not target_ref:
+        branches = list_gitlab_branches(project, repository_id)
+        target_ref = branches[0] if branches else "main"
+
+    try:
+        response = requests.get(
+            f"{base_url}/api/v4/projects/{repository_id}/repository/files/{encoded_path}",
+            headers={"PRIVATE-TOKEN": access_token},
+            params={"ref": target_ref},
+            timeout=DEFAULT_REQUEST_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"连接 GitLab 读取文件内容失败：{exc}") from exc
+    if response.status_code != 200:
+        raise RuntimeError(f"读取 GitLab 文件 {file_path} 失败（HTTP {response.status_code}）。")
+    payload = response.json()
+    raw_content = str(payload.get("content") or "")
+    encoding = str(payload.get("encoding") or "base64")
+    if encoding == "base64":
+        decoded = base64.b64decode(raw_content).decode("utf-8", errors="replace")
+    else:
+        decoded = raw_content
+    return {
+        "file_name": str(payload.get("file_name") or file_path.rsplit("/", 1)[-1]),
+        "file_path": str(payload.get("file_path") or file_path),
+        "ref": target_ref,
+        "last_commit_id": str(payload.get("last_commit_id") or ""),
+        "content": decoded,
+    }
