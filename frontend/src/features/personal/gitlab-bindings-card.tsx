@@ -138,9 +138,9 @@ export function GitLabBindingsCard() {
                         {item.project_name}
                       </span>
                       {item.base_url && (
-                        <code className="truncate text-text-tertiary code-xs-regular">
+                        <span className="truncate text-text-tertiary system-xs-regular">
                           {item.base_url}
-                        </code>
+                        </span>
                       )}
                     </div>
                     <Badge

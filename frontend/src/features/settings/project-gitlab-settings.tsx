@@ -333,7 +333,7 @@ export function ProjectGitLabSettingsPanel({
                   onChange={(checked: boolean) => toggleScope(scope, checked)}
                 />
                 <span className="min-w-0">
-                  <span className="block text-text-secondary code-sm-regular">{scope}</span>
+                  <span className="block text-text-secondary system-sm-regular">{scope}</span>
                   <span className="block text-text-tertiary system-xs-regular">
                     {t(`scopes.${scope}`)}
                   </span>
