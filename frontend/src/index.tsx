@@ -30,6 +30,7 @@ const gitlabPlugin = definePlugin({
         descriptionKey: 'projectDescription',
         namespace: 'gitlabSettings',
         icon: 'icon-[ri--gitlab-line]',
+        group: 'integration',
         wide: true,
         component: ProjectGitLabSettingsPanel,
       },

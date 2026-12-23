@@ -50,6 +50,7 @@ describe('tasknexus-plugin-gitlab', () => {
   it('exports project settings, personal integration, callback route, and third-party account provider', () => {
     expect(gitlabPlugin.id).toBe('gitlab')
     expect(gitlabPlugin.settings?.project).toHaveLength(1)
+    expect(gitlabPlugin.settings?.project?.[0]?.group).toBe('integration')
     expect(gitlabPlugin.personalIntegrations).toHaveLength(1)
     expect(gitlabPlugin.publicRoutes?.[0]?.path).toBe('auth/gitlab/callback')
     expect(gitlabPlugin.thirdPartyAccounts?.[0]?.key).toBe('gitlab')

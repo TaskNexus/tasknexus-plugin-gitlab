@@ -24,7 +24,7 @@ export function buildPluginConfigPath(
   const params = new URLSearchParams()
   if (options?.scope) params.set('scope', options.scope)
   if (options?.section) params.set('section', options.section)
-  if (options?.projectId !== undefined && options?.projectId !== null && options.projectId !== '') {
+  if (options?.projectId !== undefined && options?.projectId !== null && options?.projectId !== '') {
     params.set('projectId', String(options.projectId))
   }
   const query = params.toString()
@@ -143,7 +143,9 @@ export const SearchableSelect = ({
         value: multiple ? value ?? [] : value ?? '',
         onChange: (event: any) => {
           if (multiple) {
-            const selected = Array.from(event.target.selectedOptions).map((opt: any) => opt.value)
+            const selected = Array.from(event.target.selectedOptions).map(
+              (option: any) => option.value,
+            )
             onChange?.(selected)
           } else {
             onChange?.(event.target.value || null)
@@ -152,7 +154,11 @@ export const SearchableSelect = ({
       },
       !multiple ? React.createElement('option', { value: '' }, placeholder || '') : null,
       options.map((option: any) =>
-        React.createElement('option', { key: String(option.value), value: option.value }, option.label),
+        React.createElement(
+          'option',
+          { key: String(option.value), value: option.value },
+          option.label,
+        ),
       ),
     ),
   )
@@ -165,3 +171,140 @@ export const TemplateInput = ({ value, onChange, placeholder, disabled }: any) =
   })
 export const AuthStatus = ({ title, description }: any) =>
   React.createElement('div', null, title, description)
+export const SettingsSection = ({ title, description, badge, actions, children }: any) =>
+  React.createElement(
+    'section',
+    null,
+    React.createElement('h3', null, title),
+    badge,
+    description ? React.createElement('p', null, description) : null,
+    actions,
+    children,
+  )
+export const SettingSwitch = ({ title, description, badge, checked, disabled, onChange }: any) =>
+  React.createElement(
+    'label',
+    null,
+    title,
+    badge,
+    description,
+    React.createElement('input', {
+      type: 'checkbox',
+      role: 'switch',
+      checked: Boolean(checked),
+      disabled,
+      onChange: (event: any) => onChange?.(event.target.checked),
+    }),
+  )
+export const SecretField = ({
+  label,
+  value,
+  masked,
+  configured,
+  disabled,
+  hint,
+  error,
+  placeholder,
+  clearLabel,
+  onClear,
+  onChange,
+}: any) =>
+  React.createElement(
+    'div',
+    null,
+    React.createElement('span', null, label),
+    Boolean(masked || configured)
+      ? React.createElement('span', null, masked ? `已配置 · ${masked}` : '已配置')
+      : null,
+    Boolean(masked || configured) && onClear
+      ? React.createElement(
+          'button',
+          { type: 'button', disabled, onClick: onClear },
+          clearLabel || '清除',
+        )
+      : null,
+    React.createElement('input', {
+      type: 'password',
+      value: value ?? '',
+      disabled,
+      placeholder,
+      onChange: (event: any) => onChange?.(event.target.value),
+    }),
+    error ? React.createElement('span', null, error) : hint ? React.createElement('span', null, hint) : null,
+  )
+export const SaveBar = ({
+  dirty,
+  loading,
+  label,
+  resetLabel,
+  onSave,
+  onReset,
+  disableWhenClean,
+  extra,
+}: any) =>
+  React.createElement(
+    'div',
+    null,
+    extra,
+    onReset && dirty
+      ? React.createElement(
+          'button',
+          { type: 'button', disabled: loading, onClick: onReset },
+          resetLabel || '放弃更改',
+        )
+      : null,
+    React.createElement(
+      'button',
+      { type: 'button', disabled: loading || (disableWhenClean && !dirty), onClick: onSave },
+      label || '保存',
+    ),
+  )
+export const ConnectionTestBar = ({
+  title,
+  description,
+  badge,
+  leading,
+  actionLabel,
+  loading,
+  disabled,
+  onTest,
+  extraActions,
+}: any) =>
+  React.createElement(
+    'div',
+    null,
+    leading,
+    React.createElement('strong', null, title),
+    badge,
+    description ? React.createElement('p', null, description) : null,
+    extraActions,
+    onTest
+      ? React.createElement(
+          'button',
+          { type: 'button', disabled: disabled || loading, onClick: onTest },
+          actionLabel,
+        )
+      : null,
+  )
+export const SettingsQueryGuard = ({
+  isLoading,
+  isError,
+  error,
+  errorTitle,
+  onRetry,
+  children,
+}: any) => {
+  if (isLoading) return React.createElement(Loading)
+  if (isError) {
+    return React.createElement(
+      'div',
+      null,
+      errorTitle,
+      errorMessage(error),
+      onRetry
+        ? React.createElement('button', { type: 'button', onClick: onRetry }, '重试')
+        : null,
+    )
+  }
+  return React.createElement(React.Fragment, null, children)
+}
