@@ -177,6 +177,7 @@ export function ProjectGitLabSettingsPanel({
       onRetry={() => void configQuery.refetch()}
     >
       <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <SettingsSection
           icon="icon-[ri--gitlab-line]"
           iconTone="accent"
@@ -303,6 +304,7 @@ export function ProjectGitLabSettingsPanel({
             </Field>
           </div>
         </SettingsSection>
+        </div>
 
         <SettingsSection
           icon="icon-[ri--shield-keyhole-line]"
@@ -329,7 +331,7 @@ export function ProjectGitLabSettingsPanel({
             </div>
           }
         >
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {allGitlabScopes.map((scope) => (
               <label
                 key={scope}
