@@ -54,6 +54,31 @@ export const gitlabLocale = {
       unbindSuccess: '已解绑「{project}」的 GitLab 账号',
       boundSuccess: 'GitLab 账号绑定成功',
     },
+    triggers: {
+      repositorySection: '目标 GitLab 仓库',
+      repositoryTooltip: '自动同步模式必须选择仓库；手动配置模式可留空或按仓库路径通配符过滤。',
+      unconfiguredToken: '当前项目尚未配置 GitLab Access Token，请先完成配置（自动同步 Webhook 需具备 api 权限）。',
+      push: {
+        label: 'GitLab Push',
+        description: '代码推送时按分支、变更路径、提交者与提交信息过滤触发',
+      },
+      mergeRequest: {
+        label: 'GitLab Merge Request',
+        description: '合并请求创建、更新、审批或合并时按分支与标签过滤触发',
+      },
+      tagPush: {
+        label: 'GitLab Tag Push',
+        description: '推送符合规则的 Git 标签时自动触发工作流',
+      },
+      pipeline: {
+        label: 'GitLab Pipeline',
+        description: 'GitLab CI 流水线达到指定状态时自动触发工作流',
+      },
+      release: {
+        label: 'GitLab Release',
+        description: '创建、更新或删除 Release 发布时自动触发工作流',
+      },
+    },
   },
   en: {
     account: {
@@ -114,6 +139,33 @@ export const gitlabLocale = {
       unbindSuccess: 'Disconnected GitLab account for "{project}"',
       boundSuccess: 'GitLab account connected',
     },
+    triggers: {
+      repositorySection: 'Target GitLab repository',
+      repositoryTooltip:
+        'Required for auto-sync mode; optional in manual mode (can filter by repository path glob).',
+      unconfiguredToken:
+        'GitLab Access Token is not configured for this project (auto-syncing webhooks requires api scope).',
+      push: {
+        label: 'GitLab Push',
+        description: 'Trigger on code pushes filtered by branch, changed files, author, or message',
+      },
+      mergeRequest: {
+        label: 'GitLab Merge Request',
+        description: 'Trigger on MR actions filtered by branches, labels, and draft state',
+      },
+      tagPush: {
+        label: 'GitLab Tag Push',
+        description: 'Trigger when matching Git tags are pushed',
+      },
+      pipeline: {
+        label: 'GitLab Pipeline',
+        description: 'Trigger when GitLab CI pipelines reach specified statuses',
+      },
+      release: {
+        label: 'GitLab Release',
+        description: 'Trigger when GitLab releases are created, updated, or deleted',
+      },
+    },
   },
 }
 
@@ -127,7 +179,7 @@ export const gitlabSettingsLocale = {
       '为当前项目配置 GitLab 实例地址、仓库访问令牌（Access Token）与 OAuth 应用凭证。配置 Access Token 后，工作流参数、客户端脚本仓库与版本中心均可直接下拉选择仓库并自动复用 Token。',
     instanceTitle: '实例与仓库访问令牌（Access Token）',
     instanceDescription:
-      '推荐使用最小权限的 Group / Project Access Token（拉取仓库与分支需要 read_api，客户端拉取脚本仓库需要 read_repository）。与下方 OAuth 配置互相独立。',
+      '推荐使用最小权限的 Group / Project Access Token（拉取仓库与分支需要 read_api，客户端拉取脚本仓库需要 read_repository，工作流触发器自动同步 GitLab Webhook 需要 api 权限）。与下方 OAuth 配置互相独立。',
     accessTokenLabel: 'Access Token',
     accessTokenHint: '当前已保存 Token：{masked}（留空保持不变）',
     accessTokenClearedHint: '已标记清除当前 Access Token，保存后生效。',
@@ -189,7 +241,7 @@ export const gitlabSettingsLocale = {
       'Configure the GitLab instance URL, repository Access Token, and OAuth application for this project. Configuring an Access Token unlocks repository dropdowns and automatic token reuse across parameters, agent scripts, and version center.',
     instanceTitle: 'Instance & Repository Access Token',
     instanceDescription:
-      'Prefer a least-privilege Group or Project Access Token (read_api for repository/branch dropdowns, plus read_repository if used for client script repos). Independent from OAuth credentials below.',
+      'Prefer a least-privilege Group or Project Access Token (read_api for repository/branch dropdowns, read_repository for client script repos, and api scope for automatic GitLab Webhook trigger sync). Independent from OAuth credentials below.',
     accessTokenLabel: 'Access Token',
     accessTokenHint: 'Saved token: {masked} (leave blank to keep unchanged)',
     accessTokenClearedHint: 'Access Token marked for removal; save to apply.',

@@ -3,6 +3,7 @@ from plugin_system.base import (
     PluginParamControlType,
     PluginThirdPartyAccountProvider,
     PluginUrlMount,
+    PluginWorkflowTriggerType,
     ProjectPluginConfigHandler,
     TaskNexusPlugin,
 )
@@ -120,3 +121,8 @@ class GitLabPlugin(TaskNexusPlugin):
                 "get_file_content": get_gitlab_file_content,
             },
         }
+
+    def get_workflow_trigger_types(self) -> list[PluginWorkflowTriggerType]:
+        from .triggers import get_gitlab_workflow_trigger_types
+
+        return get_gitlab_workflow_trigger_types()

@@ -7,6 +7,7 @@ import {
 } from '@/features/param-control/gitlab-repository-inputs'
 import { GitLabBindingsCard } from '@/features/personal/gitlab-bindings-card'
 import { ProjectGitLabSettingsPanel } from '@/features/settings/project-gitlab-settings'
+import { GITLAB_WORKFLOW_TRIGGERS } from '@/features/triggers/gitlab-trigger-definitions'
 import { gitlabLocale, gitlabSettingsLocale } from '@/locales'
 import { gitlabApi, gitlabKeys } from '@/service/gitlab'
 import './style.css'
@@ -68,6 +69,7 @@ const gitlabPlugin = definePlugin({
       inputComponent: GitLabRepositoriesInput,
     },
   ],
+  workflowTriggers: GITLAB_WORKFLOW_TRIGGERS,
   thirdPartyAccounts: [
     {
       key: 'gitlab',
