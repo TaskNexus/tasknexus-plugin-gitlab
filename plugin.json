@@ -1,7 +1,7 @@
 {
   "id": "gitlab",
   "name": "GitLab 集成",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "提供项目级 GitLab OAuth 与 Access Token 配置、仓库下拉搜索、GitLab 仓库参数控件、个人多项目 GitLab 账号绑定与令牌自动刷新、工作流执行时 AUTH_GITLAB_* 环境变量注入，以及 Push / MR / Tag / Pipeline / Release 5 类工作流自动触发器。",
   "author": "TaskNexus",
   "homepage": "https://github.com/TaskNexus/tasknexus-plugin-gitlab",
@@ -19,7 +19,8 @@
     "entry": "tasknexus_gitlab.plugin:GitLabPlugin",
     "app_label": "gitlab",
     "python_path": "backend",
-    "requirements": "backend/requirements.txt"
+    "requirements": "backend/requirements.txt",
+    "binary": "bin/tasknexus-plugin-gitlab-worker"
   },
   "frontend": {
     "entry": "frontend/dist/index.js",
@@ -28,5 +29,142 @@
     ],
     "public": false
   },
-  "icon_dark": "_assets/icon_dark.svg"
+  "icon_dark": "_assets/icon_dark.svg",
+  "runtime": "http_worker",
+  "services": [
+    "gitlab.oauth",
+    "gitlab.repositories"
+  ],
+  "api_mounts": [
+    "/api/auth/gitlab",
+    "/api/gitlab"
+  ],
+  "components": [
+    {
+      "code": "gitlab_create_tag",
+      "name": "创建 GitLab 标签",
+      "category": "DevOps",
+      "version": "1.0.0",
+      "description": "在指定 GitLab 仓库与分支提交上创建版本标签",
+      "inputs_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path",
+          "tag_name",
+          "ref_name"
+        ]
+      },
+      "outputs_schema": {
+        "type": "object"
+      }
+    },
+    {
+      "code": "gitlab_create_merge_request",
+      "name": "创建合并请求",
+      "category": "DevOps",
+      "version": "1.0.0",
+      "description": "调用 GitLab API v4 创建 Merge Request",
+      "inputs_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path",
+          "source_branch",
+          "target_branch",
+          "title"
+        ]
+      },
+      "outputs_schema": {
+        "type": "object"
+      }
+    },
+    {
+      "code": "gitlab_trigger_pipeline",
+      "name": "触发 GitLab 流水线",
+      "category": "DevOps",
+      "version": "1.0.0",
+      "description": "在指定分支触发 GitLab CI Pipeline",
+      "inputs_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path",
+          "ref_name"
+        ]
+      },
+      "outputs_schema": {
+        "type": "object"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "key": "push",
+      "name": "GitLab Push 触发器",
+      "description": "监听代码推送事件并按分支和路径通配过滤"
+    },
+    {
+      "key": "merge_request",
+      "name": "GitLab Merge Request 触发器",
+      "description": "监听合并请求动作与目标分支"
+    },
+    {
+      "key": "tag_push",
+      "name": "GitLab Tag Push 触发器",
+      "description": "监听版本标签推送事件"
+    },
+    {
+      "key": "pipeline",
+      "name": "GitLab Pipeline 触发器",
+      "description": "监听流水线状态变更事件"
+    },
+    {
+      "key": "release",
+      "name": "GitLab Release 触发器",
+      "description": "监听版本发布创建与更新事件"
+    }
+  ],
+  "mcp_tools": [
+    {
+      "name": "gitlab_list_branches",
+      "description": "查询 GitLab 仓库分支列表",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path"
+        ]
+      }
+    },
+    {
+      "name": "gitlab_get_commit",
+      "description": "查询指定提交记录详情",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path",
+          "commit_sha"
+        ]
+      }
+    },
+    {
+      "name": "gitlab_list_merge_requests",
+      "description": "查询仓库的合并请求列表",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "base_url",
+          "token",
+          "project_path"
+        ]
+      }
+    }
+  ]
 }
