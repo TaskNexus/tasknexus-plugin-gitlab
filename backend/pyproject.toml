@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tasknexus-plugin-gitlab"
-version = "1.5.3"
+version = "1.5.4"
 description = "TaskNexus GitLab 集成插件"
 requires-python = ">=3.11"
 dependencies = []

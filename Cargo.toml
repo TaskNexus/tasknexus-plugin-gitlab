@@ -1,6 +1,6 @@
 [package]
 name = "tasknexus-plugin-gitlab"
-version = "1.5.3"
+version = "1.5.4"
 edition = "2024"
 license = "MIT"
 
@@ -9,19 +9,25 @@ name = "tasknexus-plugin-gitlab-worker"
 path = "src/main.rs"
 
 [dependencies]
+aes = "0.8"
 axum = "0.8"
 base64 = "0.22"
+cbc = { version = "0.1", features = ["alloc"] }
 chrono = { version = "0.4", features = ["serde"] }
 dashmap = "6.1"
 hex = "0.4"
+hmac = "0.12"
 rand = "0.8"
+regex = "1.11"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.10"
 sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "json", "uuid"] }
 tokio = { version = "1.44", features = ["full"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "normalize-path"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
 uuid = { version = "1.16", features = ["v7", "serde"] }

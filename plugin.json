@@ -1,11 +1,12 @@
 {
   "id": "gitlab",
   "name": "GitLab 集成",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "提供项目级 GitLab OAuth 与 Access Token 配置、仓库下拉搜索、GitLab 仓库参数控件、个人多项目 GitLab 账号绑定与令牌自动刷新、工作流执行时 AUTH_GITLAB_* 环境变量注入，以及 Push / MR / Tag / Pipeline / Release 5 类工作流自动触发器。",
   "author": "TaskNexus",
   "homepage": "https://github.com/TaskNexus/tasknexus-plugin-gitlab",
   "icon": "_assets/icon.svg",
+  "icon_dark": "_assets/icon_dark.svg",
   "category": "devops",
   "tags": [
     "git",
@@ -29,11 +30,126 @@
     ],
     "public": false
   },
-  "icon_dark": "_assets/icon_dark.svg",
   "runtime": "http_worker",
+  "permissions": {
+    "gitlab.view": "REPORTER",
+    "gitlab.oauth.bind": "REPORTER",
+    "gitlab.repository.read": "REPORTER",
+    "gitlab.repository.write": "DEVELOPER",
+    "gitlab.pipeline.trigger": "DEVELOPER",
+    "gitlab.config.manage": "MAINTAINER",
+    "gitlab.trigger.manage": "MAINTAINER"
+  },
+  "permission_groups": [
+    {
+      "key": "gitlab",
+      "label_zh": "GitLab 集成",
+      "label_en": "GitLab Integration",
+      "permissions": [
+        {
+          "key": "gitlab.view",
+          "label_zh": "查看 GitLab 集成状态",
+          "label_en": "View GitLab status",
+          "default_role": "REPORTER"
+        },
+        {
+          "key": "gitlab.oauth.bind",
+          "label_zh": "绑定个人 GitLab 账号",
+          "label_en": "Bind personal GitLab account",
+          "default_role": "REPORTER"
+        },
+        {
+          "key": "gitlab.repository.read",
+          "label_zh": "查询 GitLab 仓库与提交",
+          "label_en": "Read GitLab repositories and commits",
+          "default_role": "REPORTER"
+        },
+        {
+          "key": "gitlab.repository.write",
+          "label_zh": "创建标签与合并请求",
+          "label_en": "Create tags and merge requests",
+          "default_role": "DEVELOPER"
+        },
+        {
+          "key": "gitlab.pipeline.trigger",
+          "label_zh": "触发 GitLab 流水线",
+          "label_en": "Trigger GitLab pipelines",
+          "default_role": "DEVELOPER"
+        },
+        {
+          "key": "gitlab.config.manage",
+          "label_zh": "管理项目 GitLab 配置与测试令牌",
+          "label_en": "Manage project GitLab config and test token",
+          "default_role": "MAINTAINER"
+        },
+        {
+          "key": "gitlab.trigger.manage",
+          "label_zh": "管理 GitLab 触发器与 Webhook 同步",
+          "label_en": "Manage GitLab triggers and webhook sync",
+          "default_role": "MAINTAINER"
+        }
+      ]
+    }
+  ],
   "services": [
     "gitlab.oauth",
     "gitlab.repositories"
+  ],
+  "third_party_account_providers": [
+    {
+      "key": "gitlab",
+      "label_zh": "GitLab 账号",
+      "label_en": "GitLab account",
+      "env_vars": [
+        "AUTH_GITLAB_BASE_URL",
+        "AUTH_GITLAB_TOKEN",
+        "AUTH_GITLAB_ACCESS_TOKEN",
+        "AUTH_GITLAB_TOKEN_TYPE",
+        "AUTH_GITLAB_SCOPE",
+        "AUTH_GITLAB_EXPIRES_AT",
+        "AUTH_GITLAB_USER_ID",
+        "AUTH_GITLAB_USERNAME",
+        "AUTH_GITLAB_EMAIL"
+      ],
+      "unconfigured_message": "当前项目尚未配置 GitLab OAuth，请联系项目管理员在插件配置中完成设置。",
+      "unbound_message": "当前工作流需要当前项目的 GitLab 授权，请先在个人设置绑定该项目对应的 GitLab 账号。"
+    }
+  ],
+  "git_providers": [
+    {
+      "key": "gitlab",
+      "label_zh": "GitLab",
+      "label_en": "GitLab"
+    }
+  ],
+  "param_control_types": [
+    {
+      "key": "gitlab_project",
+      "supported_value_types": [
+        "int"
+      ],
+      "multi_value_default": false,
+      "label_zh": "GitLab 仓库（项目 ID）",
+      "label_en": "GitLab repository (Project ID)"
+    },
+    {
+      "key": "gitlab_repository",
+      "supported_value_types": [
+        "string"
+      ],
+      "multi_value_default": false,
+      "label_zh": "GitLab 仓库（地址）",
+      "label_en": "GitLab repository (URL)"
+    },
+    {
+      "key": "gitlab_repositories",
+      "supported_value_types": [
+        "string"
+      ],
+      "multi_value_default": true,
+      "label_zh": "GitLab 仓库（多选）",
+      "label_en": "GitLab repositories (Multi)"
+    }
   ],
   "api_mounts": [
     "/api/auth/gitlab",
@@ -44,88 +160,839 @@
       "code": "gitlab_create_tag",
       "name": "创建 GitLab 标签",
       "category": "DevOps",
-      "version": "1.5.3",
+      "version": "1.5.4",
       "description": "在指定 GitLab 仓库与分支提交上创建版本标签",
       "inputs_schema": {
         "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选，默认回退至工作流上下文项目）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选，未传时读取项目或全局配置）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选，未传时读取项目或全局配置）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库克隆地址"
+          },
+          "tag_name": {
+            "type": "string",
+            "description": "待创建的标签名称"
+          },
+          "ref_name": {
+            "type": "string",
+            "description": "目标分支名或提交 SHA（未传时自动读取仓库默认分支）"
+          },
+          "message": {
+            "type": "string",
+            "description": "附注标签说明"
+          },
+          "release_description": {
+            "type": "string",
+            "description": "附带的 Release 发布说明"
+          }
+        },
         "required": [
-          "base_url",
-          "token",
-          "project_path",
-          "tag_name",
-          "ref_name"
+          "tag_name"
         ]
       },
       "outputs_schema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "object"
+          }
+        }
       }
     },
     {
       "code": "gitlab_create_merge_request",
       "name": "创建合并请求",
       "category": "DevOps",
-      "version": "1.5.3",
+      "version": "1.5.4",
       "description": "调用 GitLab API v4 创建 Merge Request",
       "inputs_schema": {
         "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选，默认回退至工作流上下文项目）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库克隆地址"
+          },
+          "source_branch": {
+            "type": "string",
+            "description": "源分支名称"
+          },
+          "target_branch": {
+            "type": "string",
+            "description": "目标分支名称（未传时自动读取仓库默认分支）"
+          },
+          "title": {
+            "type": "string",
+            "description": "合并请求标题"
+          },
+          "description": {
+            "type": "string",
+            "description": "合并请求描述"
+          },
+          "assignee_id": {
+            "type": "integer",
+            "description": "指派人 GitLab 用户 ID"
+          },
+          "assignee_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "多名指派人 GitLab 用户 ID 列表"
+          },
+          "reviewer_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "评审人 GitLab 用户 ID 列表"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "合并请求标签列表或逗号分隔字符串"
+          },
+          "milestone_id": {
+            "type": "integer",
+            "description": "关联里程碑 ID"
+          },
+          "remove_source_branch": {
+            "type": "boolean",
+            "description": "合并后是否删除源分支"
+          },
+          "squash": {
+            "type": "boolean",
+            "description": "合并时是否压缩提交"
+          },
+          "allow_collaboration": {
+            "type": "boolean",
+            "description": "是否允许上游维护者提交"
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "是否创建为 Draft 合并请求"
+          }
+        },
         "required": [
-          "base_url",
-          "token",
-          "project_path",
           "source_branch",
-          "target_branch",
           "title"
         ]
       },
       "outputs_schema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "iid": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": "string"
+          }
+        }
       }
     },
     {
       "code": "gitlab_trigger_pipeline",
       "name": "触发 GitLab 流水线",
       "category": "DevOps",
-      "version": "1.5.3",
+      "version": "1.5.4",
       "description": "在指定分支触发 GitLab CI Pipeline",
       "inputs_schema": {
         "type": "object",
-        "required": [
-          "base_url",
-          "token",
-          "project_path",
-          "ref_name"
-        ]
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选，默认回退至工作流上下文项目）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库克隆地址"
+          },
+          "ref_name": {
+            "type": "string",
+            "description": "目标分支或标签（未传时自动读取仓库默认分支）"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "variable_type": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "流水线变量数组或键值对象"
+          },
+          "pipeline_inputs": {
+            "type": "object",
+            "description": "GitLab CI Pipeline inputs 参数"
+          }
+        }
       },
       "outputs_schema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": "string"
+          }
+        }
       }
     }
   ],
   "triggers": [
     {
       "key": "push",
-      "name": "GitLab Push 触发器",
-      "description": "监听代码推送事件并按分支和路径通配过滤"
+      "name": "GitLab Push",
+      "description": "代码推送时按分支、变更文件路径、提交者与提交信息过滤并自动触发工作流。",
+      "icon": "icon-[ri--gitlab-line]",
+      "category": "GitLab 触发器",
+      "kind": "webhook",
+      "supports_auto_sync": true,
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repository_id": {
+            "type": "integer",
+            "description": "目标 GitLab 仓库 ID"
+          },
+          "repository_path": {
+            "type": "string",
+            "description": "目标仓库路径过滤（支持通配符）"
+          },
+          "repository_url": {
+            "type": "string",
+            "description": "目标仓库地址"
+          },
+          "enable_ssl_verification": {
+            "type": "boolean",
+            "default": true
+          },
+          "branch_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branch_exclude_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "path_include_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "path_exclude_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "author_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commit_message_pattern": {
+            "type": "string"
+          },
+          "ignore_branch_delete": {
+            "type": "boolean",
+            "default": true
+          },
+          "ignore_skip_ci": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "outputs_schema": {
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "integer"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "repo_path": {
+            "type": "string"
+          },
+          "repo_url": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "before_sha": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "type": "string"
+          },
+          "commit_short_sha": {
+            "type": "string"
+          },
+          "commit_message": {
+            "type": "string"
+          },
+          "commit_title": {
+            "type": "string"
+          },
+          "commit_url": {
+            "type": "string"
+          },
+          "pusher_name": {
+            "type": "string"
+          },
+          "pusher_username": {
+            "type": "string"
+          },
+          "pusher_email": {
+            "type": "string"
+          },
+          "changed_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commits_count": {
+            "type": "integer"
+          },
+          "raw_payload": {
+            "type": "object"
+          }
+        }
+      }
     },
     {
       "key": "merge_request",
-      "name": "GitLab Merge Request 触发器",
-      "description": "监听合并请求动作与目标分支"
+      "name": "GitLab Merge Request",
+      "description": "合并请求创建、更新、审批或合并时按分支、标签与 Draft 状态过滤触发。",
+      "icon": "icon-[ri--git-pull-request-line]",
+      "category": "GitLab 触发器",
+      "kind": "webhook",
+      "supports_auto_sync": true,
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repository_id": {
+            "type": "integer"
+          },
+          "repository_path": {
+            "type": "string"
+          },
+          "repository_url": {
+            "type": "string"
+          },
+          "enable_ssl_verification": {
+            "type": "boolean",
+            "default": true
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "open",
+                "update",
+                "merge",
+                "close",
+                "reopen",
+                "approved",
+                "unapproved"
+              ]
+            },
+            "default": [
+              "open",
+              "update"
+            ]
+          },
+          "source_branch_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target_branch_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "label_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skip_draft": {
+            "type": "boolean",
+            "default": true
+          },
+          "only_code_changes_on_update": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "outputs_schema": {
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "integer"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "repo_path": {
+            "type": "string"
+          },
+          "repo_url": {
+            "type": "string"
+          },
+          "mr_iid": {
+            "type": "integer"
+          },
+          "mr_id": {
+            "type": "integer"
+          },
+          "mr_action": {
+            "type": "string"
+          },
+          "mr_state": {
+            "type": "string"
+          },
+          "mr_title": {
+            "type": "string"
+          },
+          "mr_description": {
+            "type": "string"
+          },
+          "mr_url": {
+            "type": "string"
+          },
+          "source_branch": {
+            "type": "string"
+          },
+          "target_branch": {
+            "type": "string"
+          },
+          "last_commit_sha": {
+            "type": "string"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "is_draft": {
+            "type": "boolean"
+          },
+          "raw_payload": {
+            "type": "object"
+          }
+        }
+      }
     },
     {
       "key": "tag_push",
-      "name": "GitLab Tag Push 触发器",
-      "description": "监听版本标签推送事件"
+      "name": "GitLab Tag Push",
+      "description": "推送符合规则的 Git 标签（Tag）时自动触发工作流。",
+      "icon": "icon-[ri--price-tag-3-line]",
+      "category": "GitLab 触发器",
+      "kind": "webhook",
+      "supports_auto_sync": true,
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repository_id": {
+            "type": "integer"
+          },
+          "repository_path": {
+            "type": "string"
+          },
+          "repository_url": {
+            "type": "string"
+          },
+          "enable_ssl_verification": {
+            "type": "boolean",
+            "default": true
+          },
+          "tag_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tag_exclude_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ignore_tag_delete": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "outputs_schema": {
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "integer"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "repo_path": {
+            "type": "string"
+          },
+          "repo_url": {
+            "type": "string"
+          },
+          "tag_name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "type": "string"
+          },
+          "commit_short_sha": {
+            "type": "string"
+          },
+          "tag_message": {
+            "type": "string"
+          },
+          "pusher_name": {
+            "type": "string"
+          },
+          "pusher_username": {
+            "type": "string"
+          },
+          "raw_payload": {
+            "type": "object"
+          }
+        }
+      }
     },
     {
       "key": "pipeline",
-      "name": "GitLab Pipeline 触发器",
-      "description": "监听流水线状态变更事件"
+      "name": "GitLab Pipeline",
+      "description": "GitLab CI 流水线达到指定状态（如 success / failed）时自动触发工作流。",
+      "icon": "icon-[ri--git-commit-line]",
+      "category": "GitLab 触发器",
+      "kind": "webhook",
+      "supports_auto_sync": true,
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repository_id": {
+            "type": "integer"
+          },
+          "repository_path": {
+            "type": "string"
+          },
+          "repository_url": {
+            "type": "string"
+          },
+          "enable_ssl_verification": {
+            "type": "boolean",
+            "default": true
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "success",
+                "failed",
+                "canceled",
+                "running",
+                "pending",
+                "manual",
+                "skipped"
+              ]
+            },
+            "default": [
+              "success"
+            ]
+          },
+          "ref_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputs_schema": {
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "integer"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "repo_path": {
+            "type": "string"
+          },
+          "repo_url": {
+            "type": "string"
+          },
+          "pipeline_id": {
+            "type": "integer"
+          },
+          "pipeline_status": {
+            "type": "string"
+          },
+          "pipeline_ref": {
+            "type": "string"
+          },
+          "pipeline_tag": {
+            "type": "boolean"
+          },
+          "pipeline_sha": {
+            "type": "string"
+          },
+          "pipeline_source": {
+            "type": "string"
+          },
+          "pipeline_duration": {
+            "type": "integer"
+          },
+          "pipeline_url": {
+            "type": "string"
+          },
+          "trigger_user": {
+            "type": "string"
+          },
+          "raw_payload": {
+            "type": "object"
+          }
+        }
+      }
     },
     {
       "key": "release",
-      "name": "GitLab Release 触发器",
-      "description": "监听版本发布创建与更新事件"
+      "name": "GitLab Release",
+      "description": "创建、更新或删除 GitLab Release 发布时自动触发工作流。",
+      "icon": "icon-[ri--rocket-2-line]",
+      "category": "GitLab 触发器",
+      "kind": "webhook",
+      "supports_auto_sync": true,
+      "config_schema": {
+        "type": "object",
+        "properties": {
+          "repository_id": {
+            "type": "integer"
+          },
+          "repository_path": {
+            "type": "string"
+          },
+          "repository_url": {
+            "type": "string"
+          },
+          "enable_ssl_verification": {
+            "type": "boolean",
+            "default": true
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "create",
+                "update",
+                "delete"
+              ]
+            },
+            "default": [
+              "create"
+            ]
+          },
+          "tag_patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputs_schema": {
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "integer"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "repo_path": {
+            "type": "string"
+          },
+          "repo_url": {
+            "type": "string"
+          },
+          "release_action": {
+            "type": "string"
+          },
+          "release_name": {
+            "type": "string"
+          },
+          "tag_name": {
+            "type": "string"
+          },
+          "release_description": {
+            "type": "string"
+          },
+          "release_url": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "type": "string"
+          },
+          "released_at": {
+            "type": "string"
+          },
+          "raw_payload": {
+            "type": "object"
+          }
+        }
+      }
     }
   ],
   "mcp_tools": [
@@ -134,11 +1001,44 @@
       "description": "查询 GitLab 仓库分支列表",
       "input_schema": {
         "type": "object",
-        "required": [
-          "base_url",
-          "token",
-          "project_path"
-        ]
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库地址"
+          },
+          "search": {
+            "type": "string",
+            "description": "分支名搜索关键词"
+          },
+          "page": {
+            "type": "integer",
+            "description": "页码"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "每页数量（1-100）"
+          }
+        }
       }
     },
     {
@@ -146,10 +1046,41 @@
       "description": "查询指定提交记录详情",
       "input_schema": {
         "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库地址"
+          },
+          "commit_sha": {
+            "type": "string",
+            "description": "提交 SHA 或分支/标签引用"
+          },
+          "stats": {
+            "type": "boolean",
+            "description": "是否包含代码变更统计"
+          }
+        },
         "required": [
-          "base_url",
-          "token",
-          "project_path",
           "commit_sha"
         ]
       }
@@ -159,11 +1090,60 @@
       "description": "查询仓库的合并请求列表",
       "input_schema": {
         "type": "object",
-        "required": [
-          "base_url",
-          "token",
-          "project_path"
-        ]
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "TaskNexus 项目 ID（可选）"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "GitLab 实例地址（可选）"
+          },
+          "token": {
+            "type": "string",
+            "description": "GitLab Access Token（可选）"
+          },
+          "repository_id": {
+            "type": "integer",
+            "description": "GitLab 仓库 ID"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "GitLab 仓库路径（如 group/repo）"
+          },
+          "repo_url": {
+            "type": "string",
+            "description": "GitLab 仓库地址"
+          },
+          "state": {
+            "type": "string",
+            "description": "MR 状态（opened / closed / locked / merged / all）"
+          },
+          "source_branch": {
+            "type": "string",
+            "description": "按源分支过滤"
+          },
+          "target_branch": {
+            "type": "string",
+            "description": "按目标分支过滤"
+          },
+          "labels": {
+            "type": "string",
+            "description": "按标签过滤（逗号分隔）"
+          },
+          "search": {
+            "type": "string",
+            "description": "按标题或描述关键词过滤"
+          },
+          "page": {
+            "type": "integer",
+            "description": "页码"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "每页数量（1-100）"
+          }
+        }
       }
     }
   ]
