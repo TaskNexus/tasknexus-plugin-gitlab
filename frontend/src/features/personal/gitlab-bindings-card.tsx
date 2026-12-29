@@ -222,15 +222,12 @@ function BindingProfile({ binding }: { binding: GitLabProjectBinding }) {
   const name = binding.gitlab_name || binding.gitlab_username || 'GL'
   return (
     <div className="flex items-center gap-3">
-      {binding.gitlab_avatar_url ? (
-        <img
-          src={binding.gitlab_avatar_url}
-          alt=""
-          className="size-10 shrink-0 rounded-full bg-background-section object-cover"
-        />
-      ) : (
-        <Avatar name={binding.gitlab_username || name} size={32} className="size-10" />
-      )}
+      <Avatar
+        name={binding.gitlab_username || name}
+        src={binding.gitlab_avatar_url}
+        size={32}
+        className="size-10"
+      />
       <div className="min-w-0">
         <div className="truncate text-text-primary system-sm-semibold">{name}</div>
         {binding.gitlab_web_url ? (
