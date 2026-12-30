@@ -1,7 +1,7 @@
 {
   "id": "gitlab",
   "name": "GitLab 集成",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "提供项目级 GitLab OAuth 与 Access Token 配置、仓库下拉搜索、GitLab 仓库参数控件、个人多项目 GitLab 账号绑定与令牌自动刷新、工作流执行时 AUTH_GITLAB_* 环境变量注入，以及 Push / MR / Tag / Pipeline / Release 5 类工作流自动触发器。",
   "author": "TaskNexus",
   "homepage": "https://github.com/TaskNexus/tasknexus-plugin-gitlab",
@@ -160,7 +160,7 @@
       "code": "gitlab_create_tag",
       "name": "创建 GitLab 标签",
       "category": "DevOps",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "description": "在指定 GitLab 仓库与分支提交上创建版本标签",
       "inputs_schema": {
         "type": "object",
@@ -232,7 +232,7 @@
       "code": "gitlab_create_merge_request",
       "name": "创建合并请求",
       "category": "DevOps",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "description": "调用 GitLab API v4 创建 Merge Request",
       "inputs_schema": {
         "type": "object",
@@ -353,7 +353,7 @@
       "code": "gitlab_trigger_pipeline",
       "name": "触发 GitLab 流水线",
       "category": "DevOps",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "description": "在指定分支触发 GitLab CI Pipeline",
       "inputs_schema": {
         "type": "object",
